@@ -42,7 +42,7 @@ const RegisterPage = () => {
         toast.error(res.error || "Failed to send OTP", toastOptions());
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later.", toastOptions());
+      toast.error("Connection error. Please try again later."+err, toastOptions());
     } finally {
       setLoading(false);
     }
@@ -76,7 +76,7 @@ const RegisterPage = () => {
         );
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later.", toastOptions());
+      toast.error("Connection error. Please try again later." + err, toastOptions());
     } finally {
       setLoading(false);
     }

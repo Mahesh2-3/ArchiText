@@ -39,7 +39,8 @@ const ForgotPasswordPage = () => {
         toast.error(res.message || "Failed to send OTP", toastOptions());
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later.", toastOptions());
+      toast.error("Connection error. Please try again later." , toastOptions());
+      console.log(err)
     } finally {
       setLoading(false);
     }

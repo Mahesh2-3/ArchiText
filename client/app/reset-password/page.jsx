@@ -52,7 +52,7 @@ const ResetPasswordContent = () => {
         toast.error(res.message || "Failed to reset password", toastOptions());
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later.", toastOptions());
+      toast.error("Connection error. Please try again later." + err, toastOptions());
     } finally {
       setLoading(false);
     }
