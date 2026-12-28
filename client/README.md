@@ -2,6 +2,8 @@
 
 The Next.js web application for **ArchiText**, providing an interactive workspace to generate, refine, explore, and export AI-generated software architecture diagrams.
 
+![ArchiText workspace showing an interactive architecture diagram alongside the AI Project Chat panel](public/screenshots/hero.png)
+
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router, Turbopack)

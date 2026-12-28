@@ -121,3 +121,7 @@
 - Updated root `README.md` with `.env.example` setup, new env vars (`ALLOWED_ORIGINS`, `LOG_LEVEL`), upgraded chat UI details, security hardening summary, and current tech/project structure.
 - Rewrote `client/README.md` to accurately reflect the current Next.js 16 / React 19 / Express backend architecture, upgraded chat UI features, themes, scripts, and authentication cookie/redirect flow.
 - Rewrote `server/README.md` to accurately reflect Express 5, MongoDB/Mongoose 9, `llama-3.3-70b-versatile`, full env var table, complete endpoint reference with rate limits, testing notes, and security controls.
+
+### 8. Add Workspace Screenshot to READMEs
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Embedded `client/public/screenshots/hero.png` in root `README.md` (new Preview section) and `client/README.md` (using relative path `public/screenshots/hero.png`).

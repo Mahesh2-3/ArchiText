@@ -6,6 +6,7 @@ ArchiText turns a project idea into an editable, visual software architecture. D
 
 ## Contents
 
+- [Preview](#preview)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Technology](#technology)
@@ -17,6 +18,10 @@ ArchiText turns a project idea into an editable, visual software architecture. D
 - [Security & hardening](#security--hardening)
 - [Validation](#validation)
 - [Deployment notes](#deployment-notes)
+
+## Preview
+
+![ArchiText workspace showing an interactive architecture diagram alongside the AI Project Chat panel](client/public/screenshots/hero.png)
 
 ## Features
 
