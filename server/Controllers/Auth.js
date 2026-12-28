@@ -4,6 +4,13 @@ import Otp from "../models/Otp.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import nodemailer from "nodemailer";
+import {
+  generateOtp,
+  hashOtp,
+  verifyOtpHash,
+  escapeHtml,
+  isEmailConfigured,
+} from "../utils/security.js";
 
 // Login
 export const loginUser = async (email, password) => {
@@ -16,6 +23,11 @@ export const loginUser = async (email, password) => {
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       return { success: false, message: "Invalid password" };
+    }
+
+    if (!process.env.JWT_SECRET) {
+      logger.error("JWT_SECRET is not configured");
+      return { success: false, message: "Internal server error" };
     }
 
     const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, {
@@ -37,25 +49,30 @@ export const sendRegistrationOtp = async (email) => {
       return { success: false, message: "User already exists" };
     }
 
-    // Generate a 6 digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (!isEmailConfigured()) {
+      logger.error("Email SMTP credentials are not configured");
+      return { success: false, message: "Email service is not configured on the server." };
+    }
+
+    // Generate a cryptographically secure 6-digit OTP and store its SHA-256 hash
+    const otp = generateOtp();
 
     // Delete existing OTPs for this email to prevent spam/confusion
     await Otp.deleteMany({ email });
 
-    const newOtp = new Otp({ email, otp });
+    const newOtp = new Otp({ email, otp: hashOtp(otp) });
     await newOtp.save();
 
     const transporter = nodemailer.createTransport({
       service: "Gmail",
       auth: {
-        user: process.env.EMAIL_USER || "your-email@gmail.com",
-        pass: process.env.EMAIL_PASS || "your-app-password",
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
       },
     });
 
     const mailOptions = {
-      from: process.env.EMAIL_USER || "your-email@gmail.com",
+      from: process.env.EMAIL_USER,
       to: email,
       subject: "Verify your email for ArchiText",
       html: `
@@ -95,7 +112,7 @@ export const registerUser = async (name, email, password, otp) => {
       return { success: false, message: "OTP not found or has expired" };
     }
 
-    if (otpRecord.otp !== otp) {
+    if (!verifyOtpHash(otp, otpRecord.otp)) {
       return { success: false, message: "Invalid OTP" };
     }
 
@@ -110,46 +127,52 @@ export const registerUser = async (name, email, password, otp) => {
     // Delete OTP record after successful registration
     await Otp.deleteMany({ email });
 
-    // Send professional welcome email
-    const transporter = nodemailer.createTransport({
-      service: "Gmail",
-      auth: {
-        user: process.env.EMAIL_USER || "your-email@gmail.com",
-        pass: process.env.EMAIL_PASS || "your-app-password",
-      },
-    });
+    // Send welcome email only when SMTP credentials are configured
+    if (isEmailConfigured()) {
+      const safeName = escapeHtml(name);
+      const safeFrontendUrl = escapeHtml(
+        process.env.FRONTEND_URL || "http://localhost:3000",
+      );
+      const transporter = nodemailer.createTransport({
+        service: "Gmail",
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS,
+        },
+      });
 
-    const mailOptions = {
-      from: process.env.EMAIL_USER || "your-email@gmail.com",
-      to: email,
-      subject: "Welcome to ArchiText - Registration Successful!",
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-          <h2 style="color: #333; text-align: center;">Registration Successful!</h2>
-          <p style="font-size: 16px; color: #555;">Hi ${name},</p>
-          <p style="font-size: 16px; color: #555;">Welcome to <strong>ArchiText</strong>! Your account has been successfully created.</p>
-          <p style="font-size: 16px; color: #555;">With ArchiText, you can effortlessly design system architectures by simply describing them in natural language. Our AI-powered engine translates your ideas into interactive, intuitive diagrams.</p>
-          <p style="font-size: 16px; color: #555;"><strong>Key Features:</strong></p>
-          <ul style="font-size: 16px; color: #555; padding-left: 20px;">
-            <li>Natural language to Architecture Diagram</li>
-            <li>Interactive Drag-and-Drop Editor</li>
-            <li>Real-time Modifications via AI</li>
-            <li>Easy Exporting Options</li>
-          </ul>
-          <p style="font-size: 16px; color: #555; text-align: center; margin-top: 30px;">
-            <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/login" style="background-color: #4a90e2; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold;">Log in to get started</a>
-          </p>
-          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;" />
-          <p style="font-size: 14px; color: #888; text-align: center;">We're excited to see what you build!</p>
-          <p style="font-size: 14px; color: #888; text-align: center;">The ArchiText Team</p>
-        </div>
-      `,
-    };
+      const mailOptions = {
+        from: process.env.EMAIL_USER,
+        to: email,
+        subject: "Welcome to ArchiText - Registration Successful!",
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
+            <h2 style="color: #333; text-align: center;">Registration Successful!</h2>
+            <p style="font-size: 16px; color: #555;">Hi ${safeName},</p>
+            <p style="font-size: 16px; color: #555;">Welcome to <strong>ArchiText</strong>! Your account has been successfully created.</p>
+            <p style="font-size: 16px; color: #555;">With ArchiText, you can effortlessly design system architectures by simply describing them in natural language. Our AI-powered engine translates your ideas into interactive, intuitive diagrams.</p>
+            <p style="font-size: 16px; color: #555;"><strong>Key Features:</strong></p>
+            <ul style="font-size: 16px; color: #555; padding-left: 20px;">
+              <li>Natural language to Architecture Diagram</li>
+              <li>Interactive Drag-and-Drop Editor</li>
+              <li>Real-time Modifications via AI</li>
+              <li>Easy Exporting Options</li>
+            </ul>
+            <p style="font-size: 16px; color: #555; text-align: center; margin-top: 30px;">
+              <a href="${safeFrontendUrl}/login" style="background-color: #4a90e2; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold;">Log in to get started</a>
+            </p>
+            <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;" />
+            <p style="font-size: 14px; color: #888; text-align: center;">We're excited to see what you build!</p>
+            <p style="font-size: 14px; color: #888; text-align: center;">The ArchiText Team</p>
+          </div>
+        `,
+      };
 
-    // Send welcome email asynchronously without blocking registration response
-    transporter.sendMail(mailOptions).catch((err) => {
-      logger.error(`Failed to send welcome email to ${email}: ${err.message}`);
-    });
+      // Send welcome email asynchronously without blocking registration response
+      transporter.sendMail(mailOptions).catch((err) => {
+        logger.error(`Failed to send welcome email to ${email}: ${err.message}`);
+      });
+    }
 
     return { success: true, data: newUser };
   } catch (error) {

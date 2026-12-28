@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 // General API rate limiter (uses default IPv6-aware IP extraction)
 export const apiLimiter = rateLimit({
@@ -36,11 +36,10 @@ export const aiChatLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    // Use user ID for rate limiting if authenticated, otherwise use IP (default handler)
+    // Use user ID for rate limiting if authenticated, otherwise use IPv6-safe IP key
     if (req.user && req.user._id) {
       return String(req.user._id);
     }
-    // Return undefined to let express-rate-limit use its default IPv6-aware IP extraction
-    return undefined;
+    return ipKeyGenerator(req.ip);
   },
 });

@@ -4,6 +4,12 @@ import bcrypt from "bcrypt";
 import nodemailer from "nodemailer";
 import Project from "../models/Project.js";
 import Message from "../models/Message.js";
+import {
+  generateOtp,
+  hashOtp,
+  verifyOtpHash,
+  isEmailConfigured,
+} from "../utils/security.js";
 
 // Update Profile Name
 export const updateProfile = async (userId, newName) => {
@@ -48,72 +54,136 @@ export const changePassword = async (userId, oldPassword, newPassword) => {
   }
 };
 
-// Generate and Send OTP
+// Internal helper to generate, hash, save, and email a password reset OTP
+const issueResetOtp = async (user) => {
+  if (!isEmailConfigured()) {
+    logger.error("Email SMTP credentials are not configured");
+    return {
+      success: false,
+      message: "Email service is not configured on the server.",
+    };
+  }
+
+  const otp = generateOtp();
+  const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 mins expiry
+
+  user.resetOtp = hashOtp(otp);
+  user.resetOtpExpiry = expiry;
+  await user.save();
+
+  const transporter = nodemailer.createTransport({
+    service: "Gmail",
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+  });
+
+  const mailOptions = {
+    from: process.env.EMAIL_USER,
+    to: user.email,
+    subject: "Password Reset OTP - ArchiText",
+    text: `Your OTP to reset the password is: ${otp}\n\nIt is valid for 10 minutes.`,
+  };
+
+  await transporter.sendMail(mailOptions);
+
+  return { success: true, message: "OTP sent to your email" };
+};
+
+// Internal helper to verify a hashed reset OTP and update the user's password
+const applyPasswordResetWithOtp = async (user, otp, newPassword) => {
+  if (!user.resetOtp || !user.resetOtpExpiry) {
+    return { success: false, message: "No active OTP found. Please request a new one." };
+  }
+
+  if (new Date() > user.resetOtpExpiry) {
+    user.resetOtp = null;
+    user.resetOtpExpiry = null;
+    await user.save();
+    return { success: false, message: "OTP has expired" };
+  }
+
+  if (!verifyOtpHash(otp, user.resetOtp)) {
+    return { success: false, message: "Invalid OTP" };
+  }
+
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+  // Clear OTP and set new password
+  user.password = hashedPassword;
+  user.resetOtp = null;
+  user.resetOtpExpiry = null;
+  await user.save();
+
+  return { success: true, message: "Password updated successfully" };
+};
+
+// Generate and Send OTP by email (unauthenticated forgot-password flow)
 export const sendOtp = async (email) => {
   try {
     const user = await User.findOne({ email });
     if (!user) {
-      return { success: false, message: "User not found" };
+      // Return generic success response to prevent account enumeration
+      return {
+        success: true,
+        message: "If an account with that email exists, an OTP has been sent.",
+      };
     }
 
-    // Generate a 6 digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 mins expiry
-
-    user.resetOtp = otp;
-    user.resetOtpExpiry = expiry;
-    await user.save();
-
-    const transporter = nodemailer.createTransport({
-      service: "Gmail", // Or another service based on ENV variables
-      auth: {
-        user: process.env.EMAIL_USER || "your-email@gmail.com",
-        pass: process.env.EMAIL_PASS || "your-app-password",
-      },
-    });
-
-    const mailOptions = {
-      from: process.env.EMAIL_USER || "your-email@gmail.com",
-      to: user.email,
-      subject: "Password Reset OTP - ArchiText",
-      text: `Your OTP to reset the password is: ${otp}\n\nIt is valid for 10 minutes.`,
-    };
-
-    await transporter.sendMail(mailOptions);
-
-    return { success: true, message: "OTP sent to your email" };
+    return await issueResetOtp(user);
   } catch (error) {
     logger.error(error);
-    return { success: false, message: "Failed to send OTP to email. Check server configuration." };
+    return {
+      success: false,
+      message: "Failed to send OTP to email. Check server configuration.",
+    };
   }
 };
 
-// Reset Password with OTP
-export const resetPasswordWithOtp = async (email, otp, newPassword) => {
+// Generate and Send OTP for authenticated user (never trusts client-supplied email)
+export const sendOtpByUserId = async (userId) => {
   try {
-    const user = await User.findOne({ email });
+    const user = await User.findById(userId);
     if (!user) {
       return { success: false, message: "User not found" };
     }
 
-    if (user.resetOtp !== otp) {
-      return { success: false, message: "Invalid OTP" };
+    return await issueResetOtp(user);
+  } catch (error) {
+    logger.error(error);
+    return {
+      success: false,
+      message: "Failed to send OTP to email. Check server configuration.",
+    };
+  }
+};
+
+// Reset Password with OTP by email (unauthenticated reset-password flow)
+export const resetPasswordWithOtp = async (email, otp, newPassword) => {
+  try {
+    const user = await User.findOne({ email });
+    if (!user) {
+      return { success: false, message: "Invalid or expired OTP" };
     }
 
-    if (new Date() > user.resetOtpExpiry) {
-      return { success: false, message: "OTP has expired" };
+    return await applyPasswordResetWithOtp(user, otp, newPassword);
+  } catch (error) {
+    logger.error(error);
+    return { success: false, message: "Internal server error" };
+  }
+};
+
+// Reset Password with OTP for authenticated user
+export const resetPasswordWithOtpByUserId = async (userId, otp, newPassword) => {
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      return { success: false, message: "User not found" };
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
-    
-    // Clear OTP and set new password
-    user.password = hashedPassword;
-    user.resetOtp = null;
-    user.resetOtpExpiry = null;
-    await user.save();
-
-    return { success: true, message: "Password updated successfully" };
+    return await applyPasswordResetWithOtp(user, otp, newPassword);
   } catch (error) {
     logger.error(error);
     return { success: false, message: "Internal server error" };

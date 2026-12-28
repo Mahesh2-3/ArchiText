@@ -57,43 +57,50 @@ import {
  */
 
 import logger from "../../lib/logger.js";
+import { sanitizeUser } from "../../utils/security.js";
 
 // Register route
-const registerRoute = async (req, res) => {
-  try {
-    const { name, email, password, otp } = req.body;
+const registerRoute = [
+  ...validateRegister,
+  handleValidationErrors,
+  async (req, res) => {
+    try {
+      const { name, email, password, otp } = req.body;
 
-    if (!otp) {
-      return res.status(400).json({ success: false, data: null, message: "OTP is required" });
+      if (typeof otp !== "string" || !/^\d{6}$/.test(otp.trim())) {
+        return res
+          .status(400)
+          .json({ success: false, data: null, message: "Valid 6-digit OTP is required" });
+      }
+
+      logger.info(`Registration attempt for email: ${email}`);
+
+      const { success, data, message } = await registerUser(
+        name,
+        email,
+        password,
+        otp.trim(),
+      );
+
+      if (!success) {
+        logger.warn(`Registration failed for email: ${email} - ${message}`);
+        return res.status(400).json({ success: false, data: null, message });
+      }
+
+      logger.info(`User registered successfully with ID: ${data._id}`);
+
+      res.status(201).json({
+        success: true,
+        data: sanitizeUser(data),
+        message: "User registered successfully",
+      });
+    } catch (error) {
+      logger.error(`Registration error: ${error.message}`);
+      res
+        .status(500)
+        .json({ success: false, data: null, message: "Internal server error" });
     }
-
-    logger.info(`Registration attempt for email: ${email}`);
-
-    const { success, data, message } = await registerUser(
-      name,
-      email,
-      password,
-      otp
-    );
-
-    if (!success) {
-      logger.warn(`Registration failed for email: ${email} - ${message}`);
-      return res.status(400).json({ success: false, data: null, message });
-    }
-
-    logger.info(`User registered successfully with ID: ${data._id}`);
-
-    res.status(201).json({
-      success: true,
-      data,
-      message: "User registered successfully",
-    });
-  } catch (error) {
-    logger.error(`Registration error: ${error.message}`);
-    res
-      .status(500)
-      .json({ success: false, data: null, message: "Internal server error" });
-  }
-};
+  },
+];
 
 export default registerRoute;

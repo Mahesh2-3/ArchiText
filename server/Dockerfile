@@ -11,8 +11,11 @@ RUN npm ci --only=production
 # Copy source code
 COPY . .
 
-# Create logs directory
-RUN mkdir -p logs
+# Create logs directory and transfer ownership to non-root user
+RUN mkdir -p logs && chown -R node:node /app
+
+# Run as non-root user
+USER node
 
 # Expose port
 EXPOSE 5000

@@ -4,6 +4,7 @@ import {
   validateLogin,
   handleValidationErrors,
 } from "../../middleware/validation.js";
+import { sanitizeUser } from "../../utils/security.js";
 
 // Login route
 const loginRoute = [
@@ -31,7 +32,12 @@ const loginRoute = [
 
       res
         .status(200)
-        .json({ success: true, data: data.user, token: data.token, message: "Login successful" });
+        .json({
+          success: true,
+          data: sanitizeUser(data.user),
+          token: data.token,
+          message: "Login successful",
+        });
     } catch (error) {
       logger.error(error);
       res

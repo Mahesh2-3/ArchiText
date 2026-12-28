@@ -18,7 +18,7 @@ export const createProject = async (userId, title, description) => {
       const parsed = JSON.parse(initialStructureStr);
       metaData = parsed.architecture || {};
     } catch (e) {
-      console.log("Failed to parse initial architecture:", e);
+      logger.warn("Failed to parse initial architecture:", e.message);
     }
 
     const newProject = new Project({

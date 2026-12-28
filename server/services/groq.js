@@ -36,8 +36,13 @@ export const decideLayout = async (title, description) => {
     ],
   });
 
-  const parsed = JSON.parse(response.choices[0].message.content);
-  return parsed.layoutType || "tree";
+  try {
+    const parsed = JSON.parse(response.choices[0].message.content);
+    const validLayouts = ["tree", "timeline", "radial", "flowchart"];
+    return validLayouts.includes(parsed.layoutType) ? parsed.layoutType : "tree";
+  } catch {
+    return "tree";
+  }
 };
 
 // Generates initial architecture diagram JSON structure

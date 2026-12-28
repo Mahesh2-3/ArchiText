@@ -43,8 +43,11 @@ router.post("/", validateProject, handleValidationErrors, async (req, res) => {
 // Get all projects for the logged-in user with pagination
 router.get("/", async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const rawPage = Number.parseInt(req.query.page, 10);
+    const rawLimit = Number.parseInt(req.query.limit, 10);
+    const page = Number.isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
+    const limit =
+      Number.isNaN(rawLimit) || rawLimit < 1 ? 10 : Math.min(rawLimit, 100);
     const skip = (page - 1) * limit;
 
     const { success, data, message } = await getProjects(

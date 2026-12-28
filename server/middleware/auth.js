@@ -3,7 +3,7 @@ import logger from "../lib/logger.js";
 
 // Express middleware to verify JWT token and authenticate API requests
 const authMiddleware = (req, res, next) => {
-  let token = req.cookies.token;
+  let token = req.cookies?.token;
 
   // Fallback to Authorization header for mobile clients where cross-origin cookies may fail
   if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {

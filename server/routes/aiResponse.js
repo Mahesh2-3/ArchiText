@@ -9,15 +9,24 @@ import {
 } from "../Controllers/Message.js";
 import { updateProjectTitle } from "../Controllers/Project.js";
 import { checkProjectOwnership } from "../middleware/checkOwnership.js";
+import {
+  validateAiChat,
+  handleValidationErrors,
+} from "../middleware/validation.js";
 
 const router = express.Router();
 
 // AI chat endpoint
-router.post("/:id", checkProjectOwnership, async (req, res) => {
+router.post(
+  "/:id",
+  checkProjectOwnership,
+  validateAiChat,
+  handleValidationErrors,
+  async (req, res) => {
   try {
     const { userMsg } = req.body;
     const { id: projectId } = req.params;
-    console.log("user msg details", userMsg, projectId);
+    logger.info(`AI chat request for project ${projectId}`);
     // save user message to the DB
     const { success: msgStatus } = await saveMessage(
       projectId,
@@ -70,11 +79,29 @@ router.post("/:id", checkProjectOwnership, async (req, res) => {
       structureData.metaData,
       structureData.layoutType,
     );
-    const parsedData = JSON.parse(response);
-    const { message: rawMessage, architecture } = parsedData;
-    const message = rawMessage || "Done.";
+    let parsedData;
+    try {
+      parsedData = JSON.parse(response);
+    } catch (parseError) {
+      logger.error("Failed to parse AI JSON response:", parseError.message);
+      return res.status(502).json({
+        success: false,
+        data: null,
+        message: "AI returned an invalid response. Please try again.",
+      });
+    }
 
-    console.log("ai response", message, architecture);
+    const { message: rawMessage, architecture } = parsedData || {};
+    const message =
+      typeof rawMessage === "string" && rawMessage.trim()
+        ? rawMessage
+        : "Done.";
+    const validArchitecture =
+      architecture && typeof architecture === "object" && !Array.isArray(architecture)
+        ? architecture
+        : null;
+
+    logger.debug(`AI response generated for project ${projectId}`);
 
     // save assistant's conversational message to the DB
     const { success: aiMsgStatus } = await saveMessage(
@@ -92,10 +119,10 @@ router.post("/:id", checkProjectOwnership, async (req, res) => {
     }
 
     // save the updated architecture to the Project if it was provided
-    if (architecture) {
+    if (validArchitecture) {
       const { success: updateStatus } = await updateProjectStructure(
         projectId,
-        architecture,
+        validArchitecture,
       );
 
       if (!updateStatus) {
@@ -109,7 +136,7 @@ router.post("/:id", checkProjectOwnership, async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: { message, architecture },
+      data: { message, architecture: validArchitecture },
       message: "Prompt generated successfully",
     });
   } catch (error) {

@@ -13,6 +13,7 @@ const app = express();
 app.use(express.json());
 
 import Otp from "../models/Otp.js";
+import { hashOtp, sanitizeUser } from "../utils/security.js";
 
 // Mock routes for testing with validation
 app.post(
@@ -41,7 +42,11 @@ app.post("/login", validateLogin, handleValidationErrors, async (req, res) => {
       maxAge: 60 * 60 * 24 * 1000,
       secure: process.env.NODE_ENV === "production",
     });
-    return res.status(200).json({ success: true, data: result.data.user, token: result.data.token });
+    return res.status(200).json({
+      success: true,
+      data: sanitizeUser(result.data.user),
+      token: result.data.token,
+    });
   }
   res.status(401).json(result);
 });
@@ -57,7 +62,7 @@ describe("Authentication", () => {
     it("should register a new user successfully", async () => {
       const testOtp = "123456";
       const testEmail = "test@example.com";
-      await new Otp({ email: testEmail, otp: testOtp }).save();
+      await new Otp({ email: testEmail, otp: hashOtp(testOtp) }).save();
 
       const userData = {
         name: "Test User",
@@ -114,7 +119,7 @@ describe("Authentication", () => {
       // Create a test user
       const testOtp = "123456";
       const testEmail = "test@example.com";
-      await new Otp({ email: testEmail, otp: testOtp }).save();
+      await new Otp({ email: testEmail, otp: hashOtp(testOtp) }).save();
       await registerUser("Test User", testEmail, "TestPass123!", testOtp);
     });
 

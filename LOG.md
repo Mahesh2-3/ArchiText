@@ -48,3 +48,21 @@
 - Added `server/.env.example` documenting all server environment variables (`PORT`, `NODE_ENV`, `LOG_LEVEL`, `FRONTEND_URL`, `ALLOWED_ORIGINS`, `MONGODB_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `EMAIL_USER`, `EMAIL_PASS`).
 - Updated `client/.gitignore` and `server/.gitignore` with `!.env.example` so example env files are tracked by Git.
 - Created `LOG.md` with conversation ID and full audit report.
+
+### 2. Server Security Hardening & Bug Fixes
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Added `server/utils/security.js` (`generateOtp`, `hashOtp`, `verifyOtpHash`, `escapeHtml`, `sanitizeUser`, `isEmailConfigured`).
+- Hardened `server/main.js`: removed permissive `.vercel.app` wildcard CORS, supported `ALLOWED_ORIGINS` env var, fixed `apiLimiter` mount paths (`/project`, `/messages`, `/user`, `/ai-chat`), skipped `connectDB()`/`app.listen()` in `NODE_ENV=test`.
+- Hardened `server/middleware/auth.js`: safe optional chaining on `req.cookies?.token`.
+- Hardened `server/middleware/checkOwnership.js`: validated ObjectId format, guarded optional `req.body?.projectId`, used `logger`, compared string IDs safely.
+- Fixed `server/middleware/rateLimit.js`: used `ipKeyGenerator(req.ip)` for IPv6-safe fallback key generation.
+- Updated `server/middleware/validation.js`: fixed password strength regex and added reusable validators (`validateEmail`, `validateResetPassword`, `validateAuthenticatedResetPassword`, `validatePasswordChange`, `validateProfileUpdate`, `validateAiChat`).
+- Hardened `server/Controllers/Auth.js` & `server/Controllers/User.js`: switched to `crypto.randomInt` OTP generation, SHA-256 hashed OTP storage with `crypto.timingSafeEqual`, HTML escaping for welcome emails, `JWT_SECRET` guard, removed hardcoded SMTP fallback credentials, and added `userId`-scoped OTP/reset helpers (`sendOtpByUserId`, `resetPasswordWithOtpByUserId`) plus generic forgot-password response to avoid user enumeration.
+- Hardened `server/Controllers/Project.js`: replaced raw `console.log` with `logger.warn`.
+- Updated `server/routes/auth/Register.js`, `login.js`, `sendRegisterOtp.js`, `forgotPassword.js`, `resetPassword.js`: applied validation middleware and sanitized user responses with `sanitizeUser` (never exposes `password`/`resetOtp`).
+- Updated `server/routes/user.js`: applied validation and `authLimiter`, removed `console.log(req.user)`, fixed `/user/send-otp` and `/user/reset-password` to always scope to `req.user._id` instead of trusting `req.body.email`.
+- Updated `server/routes/aiResponse.js`: added `validateAiChat`, safe `JSON.parse` with 502 error response, validated `architecture` is a plain object, replaced `console.log` with `logger`.
+- Updated `server/routes/projects.js`: clamped pagination `page >= 1` and `1 <= limit <= 100`.
+- Updated `server/services/groq.js`: safe `JSON.parse` in `decideLayout` with validation/fallback to `"tree"`.
+- Updated `server/Dockerfile`: switched container runtime to non-root `USER node`.
+- Updated `server/__tests__/setup.js` & `auth.test.js`: safe cleanup guards, hook timeouts, hashed test OTPs, and sanitized login assertion.

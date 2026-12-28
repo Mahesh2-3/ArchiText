@@ -29,8 +29,10 @@ const PORT = process.env.PORT || 5000;
 
 app.set('trust proxy', 1);
 
-// Connect to MongoDB
-connectDB();
+// Connect to MongoDB outside test environment (tests manage their own connection)
+if (process.env.NODE_ENV !== "test") {
+  connectDB();
+}
 
 // Security middleware
 app.use(
@@ -54,15 +56,13 @@ app.use(
         "http://localhost:3000",
         "https://archi-text.vercel.app",
         process.env.FRONTEND_URL,
-      ];
+        ...(process.env.ALLOWED_ORIGINS
+          ? process.env.ALLOWED_ORIGINS.split(",").map((originItem) => originItem.trim())
+          : []),
+      ].filter(Boolean);
       // Allow requests with no origin (like mobile apps or curl requests)
-      // Allow specific origins
-      // Allow any Vercel preview branch deployment
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.endsWith(".vercel.app")
-      ) {
+      // Allow only explicitly configured origins
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
@@ -74,8 +74,8 @@ app.use(
   }),
 );
 
-// General rate limiting
-app.use("/api/", apiLimiter);
+// General rate limiting applied to non-auth API routes
+app.use(["/project", "/messages", "/user", "/ai-chat"], apiLimiter);
 
 // Body parsing middleware
 app.use(express.json({ limit: "10mb" }));
@@ -185,7 +185,7 @@ process.on("SIGINT", () => {
   process.exit(0);
 });
 
-if (process.env.NODE_ENV !== "production") {
+if (process.env.NODE_ENV !== "production" && process.env.NODE_ENV !== "test") {
   app.listen(PORT, () => {
     logger.info(`🚀 Server running at http://localhost:${PORT}`);
   });

@@ -1,13 +1,14 @@
 import express from "express";
 import { sendRegistrationOtp } from "../../Controllers/Auth.js";
+import {
+  validateEmail,
+  handleValidationErrors,
+} from "../../middleware/validation.js";
 
 const router = express.Router();
 
-router.post("/", async (req, res) => {
+router.post("/", validateEmail, handleValidationErrors, async (req, res) => {
   const { email } = req.body;
-  if (!email) {
-    return res.status(400).json({ success: false, message: "Email is required" });
-  }
 
   const { success, message } = await sendRegistrationOtp(email);
   if (!success) {
