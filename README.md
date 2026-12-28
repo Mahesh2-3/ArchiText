@@ -7,7 +7,6 @@ ArchiText turns a project idea into an editable, visual software architecture. D
 ## Contents
 
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [How it works](#how-it-works)
 - [Technology](#technology)
 - [Project structure](#project-structure)
@@ -15,6 +14,7 @@ ArchiText turns a project idea into an editable, visual software architecture. D
 - [Run locally](#run-locally)
 - [Environment variables](#environment-variables)
 - [API overview](#api-overview)
+- [Security & hardening](#security--hardening)
 - [Validation](#validation)
 - [Deployment notes](#deployment-notes)
 
@@ -22,33 +22,21 @@ ArchiText turns a project idea into an editable, visual software architecture. D
 
 - **Architecture generation:** Create a project and describe its goals to generate an initial architecture with AI.
 - **Four diagram layouts:** View architectures as a tree, timeline, radial diagram, or flowchart.
-- **Iterative AI chat:** Ask follow-up questions or request changes; generated updates are saved to the project.
+- **Upgraded AI chat panel:** Request changes with an auto-resizing prompt composer (`Enter` to send, `Shift+Enter` for newline), clickable starter prompts, loading skeletons, animated typing indicator, jump-to-latest scroll button, message timestamps, Markdown rendering, copy buttons, and retry controls for failed requests.
 - **Project history:** Reopen and manage saved projects and their conversations.
 - **Interactive canvas:** Explore and adjust diagram nodes and connections in the browser.
 - **Export:** Download the current architecture as PNG, SVG, PDF, or JSON.
-- **Account tools:** Register with email verification, sign in, reset or change a password, update profile details, and manage saved data.
-- **Responsive interface:** Use a resizable workspace on desktop and a panel-based layout on smaller screens.
-- **Theme selection:** Switch the interface theme.
-
-## Screenshots
-
-<!-- Add screenshots when available. Suggested paths are under docs/screenshots/. -->
-
-| Landing page | Project workspace |
-| --- | --- |
-| <!-- Add landing-page screenshot here --> | <!-- Add workspace screenshot here --> |
-
-| Architecture export or diagram |
-| --- |
-| <!-- Add diagram screenshot here --> |
+- **Account tools:** Register with email OTP verification, sign in, reset or change a password, update profile details, and manage saved data.
+- **Responsive interface:** Resizable panel workspace on desktop and slide-over panels on smaller screens.
+- **Theme selection:** Switch across 7 built-in color themes.
 
 ## How it works
 
-1. Create an account and verify your email.
+1. Create an account and verify your email with a 6-digit OTP.
 2. Start a project with a title and description.
-3. ArchiText selects a suitable diagram layout and asks the AI service to generate an architecture.
-4. Explore the result on the diagram canvas and use project chat to request refinements.
-5. Revisit saved projects or export the architecture in your preferred format.
+3. ArchiText selects a suitable diagram layout (`tree`, `timeline`, `radial`, or `flowchart`) and generates an initial architecture via Groq.
+4. Explore the result on the React Flow canvas and use the Project Chat panel to request refinements.
+5. Revisit saved projects or export the architecture as PNG, SVG, PDF, or JSON.
 
 The generated architecture and project conversations are stored in MongoDB. AI generation and refinement are handled by the server using the Groq API.
 
@@ -56,46 +44,52 @@ The generated architecture and project conversations are stored in MongoDB. AI g
 
 | Area | Technologies |
 | --- | --- |
-| Web application | Next.js, React |
-| Styling | Tailwind CSS |
+| Web application | Next.js 16, React 19 (with React Compiler) |
+| Styling | Tailwind CSS 4, `@tailwindcss/typography` |
 | Diagram canvas | React Flow (`@xyflow/react`) |
-| Diagram layout | Dagre and project-specific layout helpers |
+| Diagram layout | Dagre and custom layout helpers |
 | Client state | Zustand |
-| API server | Node.js, Express |
-| Data store | MongoDB with Mongoose |
-| AI | Groq SDK with `llama-3.3-70b-versatile` |
-| Authentication | JWT in an HTTP-only cookie; bcrypt password hashing |
-| API documentation | Swagger UI / OpenAPI |
+| API server | Node.js 20+, Express 5 |
+| Data store | MongoDB with Mongoose 9 |
+| AI | Groq SDK (`llama-3.3-70b-versatile`) |
+| Authentication | JWT (`HttpOnly` cookie + Bearer fallback), bcrypt password hashing |
+| Logging & docs | Winston (daily rotate in dev), Swagger UI / OpenAPI |
 
 ## Project structure
 
 ```text
 .
-├── client/                 # Next.js web application
+├── client/                 # Next.js web application (see client/README.md)
+│   ├── .env.example        # Client environment template
+│   ├── middleware.js       # Route protection middleware
 │   └── app/
-│       ├── api/            # Client-side API functions
-│       ├── Components/     # Shared interface components
-│       ├── Helpers/        # Diagram generation and layout helpers
-│       ├── home/           # Project workspace
+│       ├── api/            # Client-side API helpers
+│       ├── Components/     # Shared components (MessageCard, MindMapLabels, etc.)
+│       ├── Helpers/        # Diagram generators, layout helpers, icons, toasts
+│       ├── home/           # Resizable project workspace
 │       ├── settings/       # Profile, history, and legal pages
-│       ├── store/          # Zustand application and theme state
-│       └── ui/             # Sidebar, conversation, and diagram canvas
-└── server/                 # Express API
-    ├── Controllers/        # Account, project, and message logic
-    ├── middleware/         # Authentication, validation, ownership, limits
-    ├── models/             # Mongoose schemas
-    ├── prompts/            # AI prompts for diagram layouts
-    ├── routes/             # Authentication and application endpoints
-    ├── services/           # Groq integration
-    └── __tests__/          # Server tests
+│       ├── store/          # Zustand application and theme stores
+│       └── ui/             # Sidebar, Conversation chat panel, MindMap canvas
+├── server/                 # Express API server (see server/README.md)
+│   ├── .env.example        # Server environment template
+│   ├── Controllers/        # Auth, project, message, and user logic
+│   ├── lib/                # MongoDB connection, logger, Swagger setup
+│   ├── middleware/         # Auth, ownership, rate limiting, validation
+│   ├── models/             # Mongoose schemas (User, Project, Message, Otp)
+│   ├── prompts/            # AI system prompts for each diagram layout
+│   ├── routes/             # Auth and protected API routes
+│   ├── services/           # Groq AI client
+│   ├── utils/              # Security helpers (OTP hashing, escaping, user sanitizing)
+│   └── __tests__/          # Jest + Supertest test suite
+└── LOG.md                  # Change and audit log
 ```
 
 ## Requirements
 
 - Node.js 20.9 or later and npm
-- A MongoDB database (local or hosted)
+- A MongoDB database (local or Atlas)
 - A Groq API key
-- SMTP credentials for email verification and password-reset emails
+- SMTP credentials (Gmail App Password or compatible) for OTP verification and password-reset emails
 
 ## Run locally
 
@@ -103,7 +97,14 @@ Open two terminals from the repository root.
 
 ### 1. Configure the environment
 
-Create `server/.env` and `client/.env.local` as described in [Environment variables](#environment-variables). These files are ignored by Git; do not commit secrets.
+Copy the provided example files and fill in your values (never commit real `.env` files):
+
+```bash
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+```
+
+See [Environment variables](#environment-variables) for details.
 
 ### 2. Install and start the API server
 
@@ -113,7 +114,7 @@ npm install
 npm run dev
 ```
 
-By default, the server listens on `http://localhost:5000`. Check `http://localhost:5000/health` to confirm it is responding.
+By default, the server listens on `http://localhost:5000`. Check `http://localhost:5000/health` to confirm it is running.
 
 ### 3. Install and start the web application
 
@@ -129,101 +130,80 @@ Open `http://localhost:3000` in your browser.
 
 ## Environment variables
 
-### `server/.env`
+### `server/.env` (template: [`server/.env.example`](server/.env.example))
 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `MONGODB_URI` | Yes | MongoDB connection string. |
-| `JWT_SECRET` | Yes | Secret used to sign and verify authentication tokens. Use a strong, unique value. |
+| `JWT_SECRET` | Yes | Strong random secret used to sign and verify JWTs. |
 | `GROQ_API_KEY` | Yes | API key used for architecture generation and chat. |
 | `PORT` | No | HTTP port. Defaults to `5000`. |
-| `FRONTEND_URL` | Recommended | Frontend origin allowed by CORS, for example `http://localhost:3000`. |
-| `EMAIL_USER` | For email flows | SMTP account used to send verification and password-reset messages. |
-| `EMAIL_PASS` | For email flows | SMTP password or provider app password. |
-| `NODE_ENV` | No | Set to `production` when deploying in a production environment. |
+| `NODE_ENV` | No | `development`, `test`, or `production`. |
+| `LOG_LEVEL` | No | Winston log level. Defaults to `info`. |
+| `FRONTEND_URL` | Recommended | Primary frontend origin allowed by CORS (e.g. `http://localhost:3000`). |
+| `ALLOWED_ORIGINS` | No | Comma-separated list of additional allowed CORS origins. |
+| `EMAIL_USER` | For email flows | SMTP account used for OTP and password-reset emails. |
+| `EMAIL_PASS` | For email flows | SMTP password or app password. |
 
-Example:
-
-```dotenv
-PORT=5000
-NODE_ENV=development
-FRONTEND_URL=http://localhost:3000
-MONGODB_URI=
-JWT_SECRET=
-GROQ_API_KEY=
-EMAIL_USER=
-EMAIL_PASS=
-```
-
-### `client/.env.local`
+### `client/.env` (template: [`client/.env.example`](client/.env.example))
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Yes | Base URL of the server, without a trailing slash. For local development, use `http://localhost:5000`. |
+| `NEXT_PUBLIC_API_URL` | Yes | Base URL of the API server without a trailing slash (e.g. `http://localhost:5000`). |
 
-Example:
-
-```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:5000
-```
-
-Restart the relevant development server after changing environment variables. Only put values in `NEXT_PUBLIC_*` variables that are safe to expose to browsers.
+Restart the relevant server after changing environment variables. Only put browser-safe values in `NEXT_PUBLIC_*` variables.
 
 ## API overview
 
-The Express server exposes routes at its root (for example, `/login`), not under an `/api` prefix. Interactive OpenAPI documentation is available at `http://localhost:5000/api-docs` when the server is running.
+Routes are mounted at the server root (no `/api` prefix). Interactive OpenAPI documentation is available at `http://localhost:5000/api-docs`.
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/health` | Public | Health and uptime check. |
-| `POST` | `/send-register-otp` | Public, rate-limited | Send a registration verification code. |
-| `POST` | `/register` | Public, rate-limited | Register with account details and verification code. |
-| `POST` | `/login` | Public, rate-limited | Sign in and set the authentication cookie. |
+| `POST` | `/send-register-otp` | Public, rate-limited | Send a 6-digit registration verification OTP. |
+| `POST` | `/register` | Public, rate-limited | Register with name, email, password, and OTP. |
+| `POST` | `/login` | Public, rate-limited | Sign in and issue the authentication cookie/token. |
 | `POST` | `/logout` | Public | Clear the authentication cookie. |
-| `POST` | `/forgot-password` | Public, rate-limited | Start the password-reset flow. |
-| `POST` | `/reset-password` | Public, rate-limited | Reset a password using the reset code. |
-| `POST` | `/ai-chat/:projectId` | Authenticated; project owner | Send a prompt and update the project architecture. |
-| `GET` | `/project` | Authenticated | List the signed-in user's projects. |
-| `POST` | `/project` | Authenticated | Create a project and generate its initial architecture. |
-| `GET` | `/project/structure/:id` | Authenticated; project owner | Retrieve a project's architecture. |
+| `POST` | `/forgot-password` | Public, rate-limited | Start password reset (returns generic message). |
+| `POST` | `/reset-password` | Public, rate-limited | Reset password with email, OTP, and new password. |
+| `POST` | `/ai-chat/:id` | Authenticated; owner | Send a prompt and update project architecture. |
+| `GET` | `/project` | Authenticated | List signed-in user's projects (paginated). |
+| `POST` | `/project` | Authenticated | Create a project and generate initial architecture. |
+| `GET` | `/project/structure/:id` | Authenticated; owner | Retrieve a project's architecture JSON. |
 | `GET` | `/project/history` | Authenticated | Retrieve project history. |
-| `DELETE` | `/project/:id` | Authenticated; project owner | Delete a project. |
-| `GET` | `/messages/:projectId` | Authenticated; project owner | Retrieve a project's conversation. |
-| `PUT` | `/user/profile` | Authenticated | Update profile details. |
-| `PUT` | `/user/password` | Authenticated | Change the current password. |
-| `POST` | `/user/send-otp` | Authenticated | Send a password-reset code for the account. |
-| `POST` | `/user/reset-password` | Authenticated | Reset the account password with a code. |
-| `DELETE` | `/user/data` | Authenticated | Delete the user's saved data. |
+| `DELETE` | `/project/:id` | Authenticated; owner | Delete a project and its messages. |
+| `GET` | `/messages/:projectId` | Authenticated; owner | Retrieve messages for a project. |
+| `PUT` | `/user/profile` | Authenticated | Update profile name. |
+| `PUT` | `/user/password` | Authenticated, rate-limited | Change password with current password. |
+| `POST` | `/user/send-otp` | Authenticated, rate-limited | Send password-reset OTP to the signed-in user's email. |
+| `POST` | `/user/reset-password` | Authenticated, rate-limited | Reset password for the signed-in user with OTP. |
+| `DELETE` | `/user/data` | Authenticated | Delete all saved projects and messages for the user. |
 
-Protected endpoints use the `token` HTTP-only cookie set at sign-in. Requests for project resources are checked against project ownership.
+## Security & hardening
+
+- **Strict CORS allowlist:** Only `http://localhost:3000`, `https://archi-text.vercel.app`, `FRONTEND_URL`, and explicit `ALLOWED_ORIGINS` entries are permitted.
+- **OTP security:** 6-digit OTPs generated with `crypto.randomInt`, stored as SHA-256 hashes, and verified with `crypto.timingSafeEqual`.
+- **Sanitized responses & emails:** Password hashes and reset OTP fields are stripped from API responses; user names and links are HTML-escaped in emails.
+- **Rate limiting & validation:** Request validation with `express-validator`, ObjectId ownership checks, clamped pagination, `authLimiter` on auth/password routes, `apiLimiter` on `/project`, `/messages`, `/user`, and `/ai-chat`, and `aiChatLimiter` per user on AI endpoints.
+- **HTTPS-aware cookies:** Server sets `SameSite=None; Secure` only when `NODE_ENV=production` over HTTPS; client middleware cookie uses `SameSite=Lax` (plus `; Secure` on HTTPS).
+- **Non-root container:** The server `Dockerfile` runs as the `node` user.
 
 ## Validation
 
-Run the frontend lint check:
-
 ```bash
+# Client lint & build
 cd client
 npm run lint
-```
-
-Build the frontend for deployment:
-
-```bash
-cd client
 npm run build
-```
 
-Run the server test suite:
-
-```bash
+# Server tests (requires network or cached MongoDB binary for mongodb-memory-server)
 cd server
 npm test
 ```
 
 ## Deployment notes
 
-- Configure the client and server environment variables in the respective hosting environments.
-- Set `NEXT_PUBLIC_API_URL` to the deployed server's public base URL and configure `FRONTEND_URL` to the deployed client origin.
-- Ensure the API host accepts the frontend origin and supports credentialed requests so the authentication cookie works.
-- Keep MongoDB and Groq credentials server-side. Never expose them through client-side environment variables.
-- The server includes a `Dockerfile` and a Vercel configuration; adapt deployment settings and verify the `/health` endpoint in the target environment.
+- Set `NEXT_PUBLIC_API_URL` on the client host and `FRONTEND_URL` (plus optional `ALLOWED_ORIGINS`) on the server host.
+- Ensure HTTPS is enabled in production so cross-origin `SameSite=None; Secure` cookies work reliably.
+- Keep `MONGODB_URI`, `JWT_SECRET`, `GROQ_API_KEY`, and SMTP credentials strictly server-side.
+- The server includes both a `Dockerfile` and `vercel.json`. Verify `/health` after deployment.

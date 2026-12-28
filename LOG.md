@@ -115,3 +115,9 @@
 - Updated `client/app/api/Auth.js` to clear the cookie with matching `SameSite=Lax` / `Secure` attributes on logout.
 - Updated `client/middleware.js` to check `req.cookies.get("token")?.value` so empty token cookies are not treated as authenticated.
 - Updated `server/routes/auth/login.js` and `server/routes/auth/logout.js` to set `SameSite=None; Secure` only when `NODE_ENV === "production"` **and** the request is over HTTPS (`req.secure` or `x-forwarded-proto === "https"`).
+
+### 7. Update Documentation (All READMEs)
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Updated root `README.md` with `.env.example` setup, new env vars (`ALLOWED_ORIGINS`, `LOG_LEVEL`), upgraded chat UI details, security hardening summary, and current tech/project structure.
+- Rewrote `client/README.md` to accurately reflect the current Next.js 16 / React 19 / Express backend architecture, upgraded chat UI features, themes, scripts, and authentication cookie/redirect flow.
+- Rewrote `server/README.md` to accurately reflect Express 5, MongoDB/Mongoose 9, `llama-3.3-70b-versatile`, full env var table, complete endpoint reference with rate limits, testing notes, and security controls.
