@@ -12,7 +12,7 @@ export const updateProfile = async (name) => {
       body: JSON.stringify({ name }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     return result;
   } catch (error) {
     return { success: false, message: error.message };
@@ -31,7 +31,7 @@ export const changePassword = async (oldPassword, newPassword) => {
       body: JSON.stringify({ oldPassword, newPassword }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     return result;
   } catch (error) {
     return { success: false, message: error.message };
@@ -49,7 +49,7 @@ export const sendOtp = async () => {
       }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     return result;
   } catch (error) {
     return { success: false, message: error.message };
@@ -68,7 +68,7 @@ export const resetPasswordWithOtp = async (otp, newPassword) => {
       body: JSON.stringify({ otp, newPassword }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     return result;
   } catch (error) {
     return { success: false, message: error.message };
@@ -84,7 +84,7 @@ export const deleteAllUserData = async () => {
       headers: getAuthHeaders(),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     return result;
   } catch (error) {
     return { success: false, message: error.message };

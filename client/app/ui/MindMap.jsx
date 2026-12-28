@@ -25,22 +25,18 @@ import { FaDownload } from "react-icons/fa6";
 // Main interactive canvas logic for rendering diagram elements and export options
 function MindMapInner() {
   const architectureData = useAppStore((state) => state.architectureData);
+  const currentProject = useAppStore((state) => state.currentProject);
   const downloadFormat = useAppStore((state) => state.downloadFormat);
   const setDownloadFormat = useAppStore((state) => state.setDownloadFormat);
-  const { fitView, getNodes, getEdges } = useReactFlow();
+  const { fitView, getNodes } = useReactFlow();
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
-  const [showExportMenu, setShowExportMenu] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  // Only fit view on the very first load, not on every update
+  // Only fit view on the initial load for each project
   const hasInitialFit = useRef(false);
 
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth <= 768);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+    hasInitialFit.current = false;
+  }, [currentProject]);
 
   const triggerDownload = (href, filename) => {
     const link = document.createElement("a");
@@ -49,87 +45,91 @@ function MindMapInner() {
     link.click();
   };
 
-  const downloadFile = async (format) => {
-    setShowExportMenu(false);
-
-    if (format === "json") {
-      // Export only the raw architecture data to prevent circular reference errors from React elements in nodes
-      const dataStr =
-        "data:text/json;charset=utf-8," +
-        encodeURIComponent(JSON.stringify(architectureData, null, 2));
-      triggerDownload(dataStr, "mindmap.json");
-      return;
-    }
-
-    // Wait a moment for React Flow to re-render the non-animated SVG paths
-    await new Promise((r) => setTimeout(r, 100));
-
-    // Use React Flow's built-in bounds calculators to capture the exact diagram dimensions
-    const nodesBounds = getNodesBounds(getNodes());
-    const imageWidth = nodesBounds.width + 200; // Adding padding
-    const imageHeight = nodesBounds.height + 200;
-
-    const viewport = getViewportForBounds(
-      nodesBounds,
-      imageWidth,
-      imageHeight,
-      0.5,
-      2,
-      0.1,
-    );
-
-    const viewportNode = document.querySelector(".react-flow__viewport");
-    if (!viewportNode) {
-      return;
-    }
-
-    // Pass the calculated transform so html-to-image correctly positions the elements
-    const style = {
-      width: imageWidth,
-      height: imageHeight,
-      transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
-    };
-
-    try {
-      if (format === "png") {
-        const dataUrl = await toPng(viewportNode, {
-          width: imageWidth,
-          height: imageHeight,
-          style,
-          quality: 1,
-          pixelRatio: 2,
-          backgroundColor: "#18181b",
-        });
-        triggerDownload(dataUrl, "mindmap.png");
-      } else if (format === "svg") {
-        const dataUrl = await toSvg(viewportNode, {
-          width: imageWidth,
-          height: imageHeight,
-          style,
-          backgroundColor: "#18181b",
-        });
-        triggerDownload(dataUrl, "mindmap.svg");
-      } else if (format === "pdf") {
-        const dataUrl = await toPng(viewportNode, {
-          width: imageWidth,
-          height: imageHeight,
-          style,
-          quality: 1,
-          pixelRatio: 2,
-          backgroundColor: "#18181b",
-        });
-        const pdf = new jsPDF({
-          orientation: imageWidth > imageHeight ? "landscape" : "portrait",
-          unit: "px",
-          format: [imageWidth, imageHeight],
-        });
-        pdf.addImage(dataUrl, "PNG", 0, 0, imageWidth, imageHeight);
-        pdf.save("mindmap.pdf");
+  const downloadFile = useCallback(
+    async (format) => {
+      if (format === "json") {
+        // Export only the raw architecture data to prevent circular reference errors from React elements in nodes
+        const dataStr =
+          "data:text/json;charset=utf-8," +
+          encodeURIComponent(JSON.stringify(architectureData, null, 2));
+        triggerDownload(dataStr, "mindmap.json");
+        return;
       }
-    } catch (err) {
-      console.error("Export failed", err);
-    }
-  };
+
+      // Wait a moment for React Flow to re-render the non-animated SVG paths
+      await new Promise((r) => setTimeout(r, 100));
+
+      const currentNodes = getNodes();
+      if (!currentNodes.length) return;
+
+      // Use React Flow's built-in bounds calculators to capture the exact diagram dimensions
+      const nodesBounds = getNodesBounds(currentNodes);
+      const imageWidth = nodesBounds.width + 200; // Adding padding
+      const imageHeight = nodesBounds.height + 200;
+
+      const viewport = getViewportForBounds(
+        nodesBounds,
+        imageWidth,
+        imageHeight,
+        0.5,
+        2,
+        0.1,
+      );
+
+      const viewportNode = document.querySelector(".react-flow__viewport");
+      if (!viewportNode) {
+        return;
+      }
+
+      // Pass the calculated transform so html-to-image correctly positions the elements
+      const style = {
+        width: imageWidth,
+        height: imageHeight,
+        transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+      };
+
+      try {
+        if (format === "png") {
+          const dataUrl = await toPng(viewportNode, {
+            width: imageWidth,
+            height: imageHeight,
+            style,
+            quality: 1,
+            pixelRatio: 2,
+            backgroundColor: "#18181b",
+          });
+          triggerDownload(dataUrl, "mindmap.png");
+        } else if (format === "svg") {
+          const dataUrl = await toSvg(viewportNode, {
+            width: imageWidth,
+            height: imageHeight,
+            style,
+            backgroundColor: "#18181b",
+          });
+          triggerDownload(dataUrl, "mindmap.svg");
+        } else if (format === "pdf") {
+          const dataUrl = await toPng(viewportNode, {
+            width: imageWidth,
+            height: imageHeight,
+            style,
+            quality: 1,
+            pixelRatio: 2,
+            backgroundColor: "#18181b",
+          });
+          const pdf = new jsPDF({
+            orientation: imageWidth > imageHeight ? "landscape" : "portrait",
+            unit: "px",
+            format: [imageWidth, imageHeight],
+          });
+          pdf.addImage(dataUrl, "PNG", 0, 0, imageWidth, imageHeight);
+          pdf.save("mindmap.pdf");
+        }
+      } catch (err) {
+        console.error("Export failed", err);
+      }
+    },
+    [architectureData, getNodes],
+  );
 
   useEffect(() => {
     if (!downloadFormat) return;
@@ -138,7 +138,7 @@ function MindMapInner() {
       setDownloadFormat(null);
     }
     run();
-  }, [downloadFormat]);
+  }, [downloadFormat, downloadFile, setDownloadFormat]);
 
   // Track previous data to detect changes during render
   const [prevArchitectureData, setPrevArchitectureData] = useState(null);
@@ -149,24 +149,24 @@ function MindMapInner() {
 
     const isDataEmpty =
       !architectureData || Object.keys(architectureData).length === 0;
-    const sourceData = isDataEmpty
-      ? {
-          
-        }
-      : architectureData;
 
-    let generator = generateTreeElements;
-    if (sourceData?.type === "timeline") generator = generateTimelineElements;
-    else if (sourceData?.type === "radial") generator = generateRadialElements;
-    else if (sourceData?.type === "flowchart")
-      generator = generateFlowchartElements;
+    if (isDataEmpty) {
+      setNodes([]);
+      setEdges([]);
+    } else {
+      let generator = generateTreeElements;
+      if (architectureData?.type === "timeline") generator = generateTimelineElements;
+      else if (architectureData?.type === "radial") generator = generateRadialElements;
+      else if (architectureData?.type === "flowchart")
+        generator = generateFlowchartElements;
 
-    const { nodes: newNodes, edges: newEdges } = generator(sourceData);
+      const { nodes: newNodes, edges: newEdges } = generator(architectureData);
 
-    // This setState call during render is safe and recommended by React
-    // for resetting state based on prop changes.
-    setNodes(newNodes);
-    setEdges(newEdges);
+      // This setState call during render is safe and recommended by React
+      // for resetting state based on prop changes.
+      setNodes(newNodes);
+      setEdges(newEdges);
+    }
   }
 
   // Trigger fitView only once on initial load

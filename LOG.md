@@ -66,3 +66,13 @@
 - Updated `server/services/groq.js`: safe `JSON.parse` in `decideLayout` with validation/fallback to `"tree"`.
 - Updated `server/Dockerfile`: switched container runtime to non-root `USER node`.
 - Updated `server/__tests__/setup.js` & `auth.test.js`: safe cleanup guards, hook timeouts, hashed test OTPs, and sanitized login assertion.
+
+### 3. Client Bug Fixes, ESLint Fixes & Hardening
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Fixed `react-hooks/set-state-in-effect` ESLint errors in `client/app/Components/ThemeButton.jsx` and `client/app/Components/ThemeDropDown.jsx` using `useSyncExternalStore`.
+- Fixed `react-hooks/set-state-in-effect` ESLint error in `client/app/settings/profile/page.js` using derived state (`nameDraft`).
+- Fixed `MindMap.jsx` ESLint warning (wrapped `downloadFile` in `useCallback` and updated `useEffect` deps), prevented rendering an empty tree when no architecture exists, guarded image export when there are no nodes, and reset `hasInitialFit` when switching projects.
+- Added optional chaining in `client/app/Components/MindMapLabels.jsx` for `model.fields` and `paths`.
+- Hardened JSON parsing and HTTP error checks in `client/app/api/Auth.js`, `client/app/api/Project.js`, and `client/app/api/User.js`.
+- Removed unused imports/selectors and raw error strings from toasts in `client/app/login/page.jsx`, `client/app/register/page.jsx`, and `client/app/reset-password/page.jsx`.
+- Updated `client/app/home/page.js` to guard `res?.error` and avoid clobbering panel state on same-mode window resizes.

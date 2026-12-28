@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "../../Helpers/icons";
 import { useAppStore } from "../../store/useAppStore";
@@ -18,29 +18,24 @@ const ProfilePage = () => {
   const user = useAppStore((state) => state.getUser());
   const setUser = useAppStore((state) => state.setUser);
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [nameDraft, setNameDraft] = useState(null);
+  const name = nameDraft !== null ? nameDraft : user?.name || "";
+  const email = user?.email || "";
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [otpMode, setOtpMode] = useState(false);
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      setName(user.name || "");
-      setEmail(user.email || "");
-    }
-  }, [user]);
-
   const handleUpdateName = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;
     setLoading(true);
-    const res = await updateProfile(name);
+    const res = await updateProfile(name.trim());
     setLoading(false);
     if (res.success) {
       setUser({ ...user, name: res.data.name });
+      setNameDraft(null);
       toast.success(res.message || "Profile updated!", toastOptions());
     } else {
       toast.error(res.message || "Failed to update profile", toastOptions());
@@ -134,7 +129,7 @@ const ProfilePage = () => {
               <input
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => setNameDraft(e.target.value)}
                 className="p-3 rounded-md bg-(--color-main) border border-gray-300 dark:border-gray-700 text-(--text-normal) focus:outline-none focus:border-(--accent)"
               />
             </div>

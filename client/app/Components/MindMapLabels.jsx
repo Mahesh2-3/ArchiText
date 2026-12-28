@@ -31,7 +31,7 @@ export const SchemaModelLabel = ({ model }) => (
       Model: {model.collection}
     </div>
     <ul className="text-sm flex flex-col gap-1">
-      {model.fields.map((field, j) => (
+      {model.fields?.map((field, j) => (
         <li key={j}>
           <span className="font-medium">{field.name}</span>{" "}
           <span className="text-xs text-inherit opacity-70">
@@ -87,7 +87,7 @@ export const StructureFolderLabel = ({ section, paths }) => (
       {section}
     </div>
     <ul className="text-sm font-mono flex flex-col gap-1">
-      {paths.map((path, i) => (
+      {paths?.map((path, i) => (
         <li key={i}>{path}</li>
       ))}
     </ul>

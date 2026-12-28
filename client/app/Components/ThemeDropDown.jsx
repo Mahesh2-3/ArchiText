@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import { AngleDown, Palette } from "../Helpers/icons";
 import { useThemeStore } from "../store/useThemeStore";
 
@@ -19,15 +19,16 @@ const themeOptions = [
   { id: "vintage", label: "Vintage", color: "#9AB17A", bg: "#27261e" },
 ];
 
+const emptySubscribe = () => () => {};
+
 // Dropdown selector component for picking themes
 const ThemeDropDown = ({ item, isLast }) => {
   const { theme, setTheme, loadTheme } = useThemeStore();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   useEffect(() => {
-    setMounted(true);
     loadTheme();
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {

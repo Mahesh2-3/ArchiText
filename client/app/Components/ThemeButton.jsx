@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Palette } from "../Helpers/icons";
 import { useThemeStore } from "../store/useThemeStore";
 
@@ -13,16 +13,13 @@ const themes = [
   "vintage",
 ];
 
+const emptySubscribe = () => () => {};
+
 // Button component to toggle and cycle through visual themes
 const ThemeButton = () => {
   const { theme, setTheme } = useThemeStore();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [isRotating, setIsRotating] = useState(false);
-
-  // Prevent hydration mismatch by waiting until component mounts
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Cycles through available themes in sequence
   const cycleTheme = () => {

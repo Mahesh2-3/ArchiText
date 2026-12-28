@@ -2,7 +2,7 @@
 
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, useRef, Suspense } from "react";
 import { Menu, Comments } from "../Helpers/icons";
 import Conversation from "../ui/Conversation";
 import MindMap from "../ui/MindMap";
@@ -27,21 +27,21 @@ function HomeContent() {
   const setPId = useAppStore((state) => state.setCurrentProject);
   const setArchitectureData = useAppStore((state) => state.setArchitectureData);
 
+  const lastIsMobileRef = useRef(null);
+
   useEffect(() => {
     const checkMobile = () => {
       const mobile = window.innerWidth < 768;
       setIsMobile(mobile);
-      if (mobile) {
-        if (!pid) {
-          setisSideBarOpen(true);
+      if (lastIsMobileRef.current !== mobile) {
+        lastIsMobileRef.current = mobile;
+        if (mobile) {
+          setisSideBarOpen(!pid);
           setIsConvoOpen(false);
         } else {
-          setisSideBarOpen(false);
-          setIsConvoOpen(false);
+          setisSideBarOpen(true);
+          setIsConvoOpen(true);
         }
-      } else {
-        setisSideBarOpen(true);
-        setIsConvoOpen(true);
       }
     };
     checkMobile();
@@ -61,7 +61,7 @@ function HomeContent() {
         setArchitectureData(res.data);
       } else {
         toast.error(
-          res.error || "You are not authorized to access this project",
+          res?.error || "You are not authorized to access this project",
           toastOptions(),
         );
         // Optionally clear data or redirect

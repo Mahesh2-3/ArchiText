@@ -9,7 +9,6 @@ import { getPasswordStrength } from "../Helpers/getPasswordStrength";
 import Background from "../Components/Background";
 import { toast, ToastContainer } from "react-toastify";
 import { toastOptions } from "../Helpers/toast";
-import ThemeButton from "../Components/ThemeButton";
 
 const RegisterPage = () => {
   const router = useRouter();
@@ -42,7 +41,7 @@ const RegisterPage = () => {
         toast.error(res.error || "Failed to send OTP", toastOptions());
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later."+err, toastOptions());
+      toast.error("Connection error. Please try again later.", toastOptions());
     } finally {
       setLoading(false);
     }
@@ -76,7 +75,7 @@ const RegisterPage = () => {
         );
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later." + err, toastOptions());
+      toast.error("Connection error. Please try again later.", toastOptions());
     } finally {
       setLoading(false);
     }

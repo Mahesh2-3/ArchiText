@@ -8,14 +8,12 @@ import { login } from "../api/Auth";
 import { toast, ToastContainer } from "react-toastify";
 import { toastOptions } from "../Helpers/toast";
 import Background from "../Components/Background";
-import ThemeButton from "../Components/ThemeButton";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const setSession = useAppStore((state) => state.setSession);
   const setUser = useAppStore((state) => state.setUser);
   const router = useRouter();
 
@@ -53,7 +51,7 @@ const LoginPage = () => {
         toast.error("Invalid credentials", toastOptions());
       }
     } catch (err) {
-      toast.error("Connection error. Please try again later."+err, toastOptions());
+      toast.error("Connection error. Please try again later.", toastOptions());
     } finally {
       setLoading(false);
     }

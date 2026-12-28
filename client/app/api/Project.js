@@ -73,7 +73,13 @@ export const deleteProject = async (projectId) => {
       headers: getAuthHeaders(),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        success: false,
+        message: result.message || "Failed to delete project",
+      };
+    }
     return result;
   } catch (error) {
     return { success: false, message: error.message };

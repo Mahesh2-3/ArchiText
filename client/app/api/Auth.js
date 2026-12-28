@@ -10,7 +10,7 @@ export const login = async (email, password) => {
       body: JSON.stringify({ email, password }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       return {
@@ -37,7 +37,7 @@ export const sendRegisterOtp = async (email) => {
       body: JSON.stringify({ email }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       return {
@@ -63,7 +63,7 @@ export const register = async (name, email, password, otp) => {
       body: JSON.stringify({ name, email, password, otp }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       return {
