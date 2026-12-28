@@ -105,3 +105,13 @@
 2. `a7f02a7` — `fix(server): harden auth, CORS, OTP, rate limiting, and validation`
 3. `0fb4bcf` — `fix(client): resolve lint errors, MindMap edge cases, and API error handling`
 4. `9eeef5a` — `feat(chat-ui): redesign conversation panel and message cards`
+
+### 6. Fix Login Redirect Issue
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Fixed `client/app/login/page.jsx`:
+  - Replaced `NODE_ENV`-based `SameSite=None; Secure` client cookie flags with `SameSite=Lax` (and `; Secure` only when `window.location.protocol === "https:"`) so the frontend middleware cookie is never silently rejected on HTTP (`localhost`).
+  - Switched post-login navigation from soft `router.push("/home")` to `window.location.replace("/home")` so Next.js middleware always receives the fresh `Cookie` header without replaying a cached redirect.
+  - Kept the loading spinner active while redirecting and displayed `res.error` fallback on login failure.
+- Updated `client/app/api/Auth.js` to clear the cookie with matching `SameSite=Lax` / `Secure` attributes on logout.
+- Updated `client/middleware.js` to check `req.cookies.get("token")?.value` so empty token cookies are not treated as authenticated.
+- Updated `server/routes/auth/login.js` and `server/routes/auth/logout.js` to set `SameSite=None; Secure` only when `NODE_ENV === "production"` **and** the request is over HTTPS (`req.secure` or `x-forwarded-proto === "https"`).

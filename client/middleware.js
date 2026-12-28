@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 export function middleware(req) {
-  const token = req.cookies.get("token");
+  const token = req.cookies.get("token")?.value;
   const { pathname } = req.nextUrl;
 
   const publicRoutes = ["/", "/login", "/register", "/forgot-password", "/reset-password"];

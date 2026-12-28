@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAppStore } from "../store/useAppStore";
 import { login } from "../api/Auth";
@@ -15,11 +14,11 @@ const LoginPage = () => {
   const [loading, setLoading] = useState(false);
 
   const setUser = useAppStore((state) => state.setUser);
-  const router = useRouter();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    let isRedirecting = false;
 
     try {
       // API call to login the user
@@ -27,15 +26,11 @@ const LoginPage = () => {
 
       // Successful Login: store user data and then redirect
       if (res.success) {
-        // Set token in document.cookie for middleware to read
+        // Set token in document.cookie for same-origin Next.js middleware to read
         if (res.token) {
           const secure =
-            process.env.NODE_ENV === "production" ? "; Secure" : "";
-          const sameSite =
-            process.env.NODE_ENV === "production"
-              ? "; SameSite=None"
-              : "; SameSite=Lax";
-          document.cookie = `token=${res.token}; path=/; max-age=86400${secure}${sameSite}`;
+            window.location.protocol === "https:" ? "; Secure" : "";
+          document.cookie = `token=${encodeURIComponent(res.token)}; path=/; max-age=86400; SameSite=Lax${secure}`;
         }
 
         setUser(res.data);
@@ -44,16 +39,20 @@ const LoginPage = () => {
           toastOptions(),
         );
 
+        isRedirecting = true;
+        // Use a full navigation so middleware always receives the freshly set cookie
         setTimeout(() => {
-          router.push("/home");
-        }, 1000);
+          window.location.replace("/home");
+        }, 500);
       } else {
-        toast.error("Invalid credentials", toastOptions());
+        toast.error(res.error || "Invalid credentials", toastOptions());
       }
-    } catch (err) {
+    } catch {
       toast.error("Connection error. Please try again later.", toastOptions());
     } finally {
-      setLoading(false);
+      if (!isRedirecting) {
+        setLoading(false);
+      }
     }
   };
 

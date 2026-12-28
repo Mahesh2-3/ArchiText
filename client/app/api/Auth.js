@@ -87,8 +87,9 @@ export const logout = async () => {
       method: "POST",
     });
 
-    // Clear the document cookie
-    document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    // Clear the document cookie with matching attributes
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secure}`;
 
     if (!response.ok) {
       return { success: false, data: null, error: "Logout failed" };

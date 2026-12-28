@@ -23,11 +23,15 @@ const loginRoute = [
 
       logger.info(`Login successful for user ID: ${data.user._id}`);
 
+      const isHttps =
+        req.secure || req.headers["x-forwarded-proto"] === "https";
+      const useCrossSiteCookie = process.env.NODE_ENV === "production" && isHttps;
+
       res.cookie("token", data.token, {
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        sameSite: useCrossSiteCookie ? "none" : "lax",
         maxAge: 60 * 60 * 24 * 1000,
-        secure: process.env.NODE_ENV === "production",
+        secure: useCrossSiteCookie,
       });
 
       res

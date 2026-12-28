@@ -3,10 +3,14 @@ import logger from "../../lib/logger.js";
 const logoutRoute = async (req, res) => {
   try {
     logger.info("Logout attempt received");
+    const isHttps =
+      req.secure || req.headers["x-forwarded-proto"] === "https";
+    const useCrossSiteCookie = process.env.NODE_ENV === "production" && isHttps;
+
     res.clearCookie("token", {
       httpOnly: true,
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      secure: process.env.NODE_ENV === "production",
+      sameSite: useCrossSiteCookie ? "none" : "lax",
+      secure: useCrossSiteCookie,
     });
     logger.info("User logged out successfully");
     res
