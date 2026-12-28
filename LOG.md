@@ -1,0 +1,50 @@
+# ArchiText Project Log
+
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- **Date:** 2026-12-28
+- **Branch:** `main`
+
+---
+
+## Summary of Audit Findings
+
+### Server Security Vulnerabilities & Bugs
+1. **CORS wildcard (`server/main.js`)** — `origin.endsWith(".vercel.app")` allowed any Vercel deployment to send credentialed cross-origin requests.
+2. **Misconfigured general rate limiter (`server/main.js`)** — `app.use("/api/", apiLimiter)` matched zero routes because API routes are mounted at root (`/login`, `/register`, `/project`, `/messages`, `/user`, `/ai-chat`).
+3. **Unauthenticated/cross-user OTP abuse & broken settings password reset (`server/routes/user.js`)** — `/user/send-otp` and `/user/reset-password` accepted `req.body.email` while `req.user` only contained `_id` (no `email`), breaking the settings page reset flow and allowing any authenticated user to trigger/brute-force OTPs for other users without `authLimiter`.
+4. **Missing registration validation (`server/routes/auth/Register.js`)** — `validateRegister` and `handleValidationErrors` were imported but never applied.
+5. **Sensitive data exposure (`server/routes/auth/login.js`, `server/routes/auth/Register.js`)** — full Mongoose user documents (including `password` hash, `resetOtp`, `resetOtpExpiry`) were returned in API responses.
+6. **Weak OTP generation & storage (`server/Controllers/Auth.js`, `server/Controllers/User.js`)** — used `Math.random()` instead of `crypto.randomInt`, stored plaintext OTPs, and compared with `!==` instead of hashed timing-safe comparison.
+7. **HTML injection in welcome email (`server/Controllers/Auth.js`)** — interpolated raw user `name` directly into HTML email markup.
+8. **Missing input validation (`server/routes/auth/*`, `server/routes/user.js`, `server/routes/aiResponse.js`, `server/routes/projects.js`)** — missing type/format checks on `email`, `otp`, `name`, `newPassword`, `userMsg`, and unbounded/negative pagination (`page`, `limit`).
+9. **Ownership middleware crashes (`server/middleware/checkOwnership.js`)** — missing `mongoose.isValidObjectId` check (caused 500 CastError) and unsafe `req.body.projectId` access on bodyless requests.
+10. **Rate limit `keyGenerator` bug (`server/middleware/rateLimit.js`)** — returning `undefined` triggers IPv6/key validation warnings in `express-rate-limit` v8.
+11. **Unguarded `JSON.parse` (`server/services/groq.js`, `server/routes/aiResponse.js`)** — malformed AI JSON responses caused unhandled 500 errors.
+12. **Password regex flaw (`server/middleware/validation.js`)** — trailing `[A-Za-z\d@$!%*?&]` rejected valid passwords starting with other special characters.
+13. **Server startup in test env (`server/main.js`, `server/__tests__/setup.js`)** — importing `main.js` triggered `connectDB()` and `app.listen()`; test teardown failed if `MongoMemoryServer` failed to start.
+14. **Dockerfile runs as root (`server/Dockerfile`)** — container process ran as root instead of `node`.
+15. **Hardcoded SMTP placeholders (`server/Controllers/Auth.js`, `server/Controllers/User.js`)** — fell back to `"your-email@gmail.com"` / `"your-app-password"`.
+
+### Client Errors, Lint Issues & Bugs
+1. **ESLint errors (`ThemeButton.jsx`, `ThemeDropDown.jsx`, `settings/profile/page.js`)** — 3 `react-hooks/set-state-in-effect` errors.
+2. **ESLint warning (`MindMap.jsx`)** — missing `useEffect` dependencies (`downloadFile`, `setDownloadFormat`).
+3. **MindMap blank tree & stale fit (`MindMap.jsx`, `MindMapLabels.jsx`)** — passed `{}` to tree generator when empty, never reset `hasInitialFit` on project switch, and missed optional chaining on `model.fields` / `paths`.
+4. **Chat UI issues (`Conversation.jsx`)** — `mounted` never set to `true` when no project was selected, missing project guard on submit, race condition when switching projects, single-line input instead of textarea, missing auto-scroll, missing loading state, barebones styling, and array index keys.
+5. **API error handling (`client/app/api/Project.js`, `Auth.js`, `User.js`)** — missing `.catch(() => ({}))` on JSON parsing and missing `!response.ok` check in `deleteProject`.
+6. **Misc bugs (`login/page.jsx`, `register/page.jsx`, `reset-password/page.jsx`, `home/page.js`)** — unused `setSession`/`ThemeButton`, raw error strings shown in toasts, unguarded `res.error`, and resize handler clobbering panel state.
+
+### Notes
+- `server/Controllers/SameUser.js` is an empty (0-byte) placeholder file.
+- `client/app/login/page.jsx` intentionally sets a client cookie for Next.js `middleware.js` route guards on cross-origin deployments; consider moving auth middleware checks to a server-verified session/BFF proxy in a future hardening pass.
+- Running `npm test` in `server/` requires downloading a MongoDB binary for `mongodb-memory-server` (requires network access or a pre-cached binary).
+
+---
+
+## Change Log
+
+### 1. Environment Templates & Project Log
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Added `client/.env.example` with `NEXT_PUBLIC_API_URL`.
+- Added `server/.env.example` documenting all server environment variables (`PORT`, `NODE_ENV`, `LOG_LEVEL`, `FRONTEND_URL`, `ALLOWED_ORIGINS`, `MONGODB_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `EMAIL_USER`, `EMAIL_PASS`).
+- Updated `client/.gitignore` and `server/.gitignore` with `!.env.example` so example env files are tracked by Git.
+- Created `LOG.md` with conversation ID and full audit report.
