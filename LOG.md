@@ -76,3 +76,17 @@
 - Hardened JSON parsing and HTTP error checks in `client/app/api/Auth.js`, `client/app/api/Project.js`, and `client/app/api/User.js`.
 - Removed unused imports/selectors and raw error strings from toasts in `client/app/login/page.jsx`, `client/app/register/page.jsx`, and `client/app/reset-password/page.jsx`.
 - Updated `client/app/home/page.js` to guard `res?.error` and avoid clobbering panel state on same-mode window resizes.
+
+### 4. Chat UI Redesign
+- **Conversation ID:** `4bced851-f8a2-4bb0-894e-08261f00ba1b`
+- Upgraded `client/app/Components/MessageCard.jsx`: added distinct avatars, role labels, timestamps, themed user/assistant/error bubbles, markdown code/link polish (`rel="noopener noreferrer"`), copy-to-clipboard button with confirmation state, and retry action for failed prompts.
+- Upgraded `client/app/ui/Conversation.jsx`:
+  - Refined header with icon badge, live message count, and status subtitle.
+  - Fixed no-project overlay so it always renders when `!projectId`.
+  - Added loading skeleton placeholders while switching projects and race-condition guard (`activeProjectIdRef`) for stale responses.
+  - Added empty state with 4 clickable starter architecture prompt suggestions.
+  - Added smooth auto-scroll with floating "jump to latest" button when scrolled up.
+  - Upgraded typing indicator to 3 animated dots with status label.
+  - Replaced single-line input with auto-resizing `<textarea>` (`Enter` send, `Shift+Enter` newline), 4000-char limit matching server validation, character counter when nearing limit, and disabled/spinner send button.
+  - Switched list keys from array index to stable message IDs.
+- Added chat animations and themed scrollbar styles in `client/app/globals.css`.
